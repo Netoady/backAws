@@ -24,10 +24,13 @@ public class VideoController {
     @PostMapping("/upload")
     public ResponseEntity<?> uploadVideo(@RequestParam("file") MultipartFile file) {
         try {
-            String chaveSalva = videoService.enviarVideoOriginal(file);
+            Map<String, Object> criado = videoService.enviarVideoOriginal(file);
             return ResponseEntity.status(HttpStatus.CREATED).body(Map.of(
-                    "mensagem", "Vídeo enviado com sucesso para o S3!",
-                    "chaveS3", chaveSalva
+                    "mensagem", "Vídeo enviado com sucesso para o S3 e registrado no banco!",
+                    "id", criado.get("id"),
+                    "nomeArquivo", criado.get("nomeArquivo"),
+                    "chaveS3", criado.get("chaveS3"),
+                    "status", criado.get("status")
             ));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.badRequest().body(Map.of("erro", e.getMessage()));
@@ -38,18 +41,44 @@ public class VideoController {
     }
 
     @GetMapping
-    public ResponseEntity<List<?>> listarVideos(
-            @RequestParam(required = false, defaultValue = "") String pasta) {
-        return ResponseEntity.ok(videoService.listarObjetosDetalhados(pasta));
+    public ResponseEntity<List> listarVideos() {
+        return ResponseEntity.ok(videoService.listarTodos());
+    }
+
+    @GetMapping("/{id}")
+    public ResponseEntity<?> buscarPorId(@PathVariable Long id) {
+        try {
+            return ResponseEntity.ok(videoService.buscarPorId(id));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("erro", e.getMessage()));
+        }
+    }
+
+    @GetMapping("/{id}/original")
+    public ResponseEntity<?> buscarOriginalPorId(@PathVariable Long id) {
+        try {
+            return ResponseEntity.ok(videoService.buscarPartePorId(id, "original"));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("erro", e.getMessage()));
+        }
+    }
+
+    @GetMapping("/{id}/comprimido")
+    public ResponseEntity<?> buscarComprimidoPorId(@PathVariable Long id) {
+        try {
+            return ResponseEntity.ok(videoService.buscarPartePorId(id, "comprimido"));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("erro", e.getMessage()));
+        }
     }
 
     @GetMapping("/originais")
-    public ResponseEntity<List<?>> listarOriginais() {
+    public ResponseEntity<List> listarOriginais() {
         return ResponseEntity.ok(videoService.listarOriginais());
     }
 
     @GetMapping("/comprimidos")
-    public ResponseEntity<List<?>> listarComprimidos() {
+    public ResponseEntity<List> listarComprimidos() {
         return ResponseEntity.ok(videoService.listarComprimidos());
     }
 
@@ -78,12 +107,25 @@ public class VideoController {
         }
     }
 
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> excluirPorId(@PathVariable Long id) {
+        try {
+            videoService.excluirPorId(id);
+            return ResponseEntity.ok(Map.of(
+                    "mensagem", "Vídeo removido do S3 e do banco com sucesso.",
+                    "id", id
+            ));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("erro", e.getMessage()));
+        }
+    }
+
     @DeleteMapping
     public ResponseEntity<?> excluirVideo(@RequestParam("chave") String chave) {
         try {
             videoService.excluirObjeto(chave);
             return ResponseEntity.ok(Map.of(
-                    "mensagem", "Objeto removido do S3 com sucesso.",
+                    "mensagem", "Objeto removido com sucesso.",
                     "chaveS3", chave
             ));
         } catch (IllegalArgumentException e) {
